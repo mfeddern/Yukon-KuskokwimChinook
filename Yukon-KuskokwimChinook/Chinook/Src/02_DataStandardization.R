@@ -379,6 +379,7 @@ sizeCA<-read.csv('ocean/YKCA_femalesize.csv')%>%
   mutate(size_stand=(Length-mean(Length))/sd(Length),
          region2="Yukon", region="Yukon (CA)")%>%
   rename(size=Length, year=sampleYear)
+  
 sd(sizeCA$Length)
 
 sizeUS<-read.csv('ocean/SizeTrend2016.csv')%>% #this dataset is derived from MARSSDFA
@@ -531,7 +532,7 @@ full.dat.wide.cov <- merge(full.dat.wide, SST_summer, by =c('region2','year'))%>
   merge(marineMARSS%>%mutate(year=year+3), by='year')%>% #all the datasets that went into the MARSS model with an offset
   merge(IceExtent, by='year')%>%
   merge(IceRetreat, by='year')%>%
-  merge(size, by=c('region2','year'))%>%
+  merge(sizeALT, by=c('region','year'))%>%
   merge(vwind, by='year')%>%
   merge(uwind, by='year')%>%
   merge(breakup2, by=c('region','year'))%>%
@@ -548,11 +549,11 @@ full.dat.wide.cov <- merge(full.dat.wide, SST_summer, by =c('region2','year'))%>
   arrange(pop, year)
 
 
-
+colnames(full.dat.wide.cov)
 #### Calculating vif for covariates included in the model####
 lm <- lm(log(spawners/recruits)~
            marine_stand+ 
-           size_stand+
+           size_alt+
            Winter_stand+
            # summer_stand_alt+
            EarlySummer_stand+
@@ -716,6 +717,8 @@ yearsumm <- full.dat.wide.cov %>%
   group_by(pop) %>%
   summarise(yfirst=min(year), ylast=max(year))
 full.dat.wide.cov %>%filter(pop=="Goodnews")
+full.dat.wide.cov<-full.dat.wide.cov%>% rename(size_stand=size_alt)%>% 
+  rename(region2=region2.x)
 saveRDS(full.dat.wide.cov, file = "Chinook/Output/posteriors/full.dat.wide.cov.offset.rds")
 saveRDS(yearsumm, file = "Chinook/Output/posteriors/yearsumm.rds")
 

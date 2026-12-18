@@ -15,9 +15,9 @@ library(car)
 library(flextable)
 
 ### Prepping stan variables ###
-
+set.seed(123)
 #pulling in full standardized datasets
-full.dat.wide.cov<-readRDS("Chinook/Output/posteriors/full.dat.wide.cov.offset.rds")
+full.dat.wide.cov<-readRDS("Chinook/Output/posteriors/full.dat.wide.cov.rds")
 
 spawn.dat <- full.dat.wide.cov$spawners #selecting spawner data
 rec.dat <- full.dat.wide.cov$recruits #selecting recruit data
@@ -35,20 +35,19 @@ Region.names<-unique(full.dat.wide.cov%>%select(region))$region
 #6. uwind_stand (cross-shelf wind), 7. ICIA_stand (ice cover index),
 # 8. breakup2 (river ice break up), 9. maxq_spawn_stand (max discharge), 
 # 10. maxDaily_migrate_stand (migration temp), 11. cdd_rear_stand (degree days rearing)
-
 #selecting covariates to include in model:
 covariates<- full.dat.wide.cov%>% 
     select(Winter_stand,
          EarlySummer_stand,
          medq_rear_stand,
-    #size_stand,
-     marine_stand,
-           uwind_stand,
-           ICIA_stand,
-          breakup2,
+        size_stand,
+         marine_stand,
+        uwind_stand,
+        ICIA_stand,
+        breakup2,
         maxq_spawn_stand,
          maxDaily_migrate_stand,
-              cdd_rear_stand
+        cdd_rear_stand
          )
 #covariates<- full.dat.wide.cov%>% 
 #  select( )
@@ -63,7 +62,7 @@ n.covars<- ncol(covariates) # total number of covariates
 names.covars <- c(  'Winter Sea Surface Temperature',
                   'Summer Sea Surface Temperature',
                   'Median daily streamflow',
-                  #  "Body Size",
+                  "Body Size",
                  "Marine Competitors",
                    "Cross-shelf wind",
                   'Sea Ice Cover',
@@ -108,16 +107,17 @@ datasim <- list(NS = NS,
 #####Assinging Stan Conditions ####
 
 
-total_iterations <- 10000
+total_iterations <- 3000
 max_treedepth <-  13
-n_chains <-  3
-n_cores <- 3
-adapt_delta <- 0.95
-warmups<-3000
+n_chains <-  4
+n_cores <- 4
+adapt_delta <- 0.99
+stepsize = 0.01
+warmups<-1000
 
 ####Fitting the Model ####
 bhfit <- stan(
-  file = here::here("Chinook/Src/ModelSTANregion.stan"),
+  file = here::here("Chinook/Src/ModelSTANregion_alt2.stan"),
   data = data, #swap this for datasim object when running sim data
   chains = n_chains,
   warmup = warmups,
@@ -128,10 +128,18 @@ bhfit <- stan(
                  adapt_delta = adapt_delta)
 )
 
+fit<-bhfit
+#saveRDS(bhfit, file = "bhfit.rda") # saving model bject
 
-saveRDS(bhfit, file = "bhfitNoSize.rda") # saving model bject
+#bhfit <- readRDS("bhfit2.rda") #reading in an already run model object
 
-#bhfit <- readRDS("bhfitNoSize.rda") #reading in an already run model object
+#Check for source of divergent transitions
+#np <- nuts_params(bhfit)
+#mcmc_parcoord(as.array(bhfit), pars = c("mu_alpha[1]", "sigma_alpha[1]", "beta[1]", "sigma_oe[1]", "sigma_coef[1,1]"), np = np)
+# 1. Check all process errors and covariate SDs at once
+#mcmc_parcoord(as.array(bhfit), regex_pars = c("sigma_oe", "sigma_coef"), np = np)
+# 2. Check all scaled betas on their natural O(1) scale
+#mcmc_parcoord(as.array(bhfit), regex_pars = "beta_scaled", np = np)
 
 
 ### Reviewing model output ###
@@ -148,12 +156,13 @@ n<- length(names.covars) #number of covar names
 thetas<-data.frame(summary(bhfit,pars = c("theta"), prob=c(0.025, 0.25,0.75, 0.975, 0.1,0.9))$summary) #extracting theta posteriors
 pred<-data.frame(summary(bhfit,pars = c("pred"), prob=c(0.025, 0.25,0.75, 0.975, 0.1, 0.9))$summary) #extracting posteriors for predicted recruitment
 
+
 #assigning lifestages to generate plots
 
 lifestage <- c( "Marine Residence", #'Marine Food Web',
                  "Outmigration & Early Marine", #'Marine Food Web',
                 "Juvenile Rearing",#'median daily discharge',
-                # "Spawning", #"Female Size"
+                "Spawning", #"Female Size"
                  "Marine Residence", #'Marine Food Web'
          "Outmigration & Early Marine", #'Marine Food Web',
          "Outmigration & Early Marine", #'Marine Food Web',
@@ -169,7 +178,7 @@ lifestage <- c( "Marine Residence", #'Marine Food Web',
 
 
 #names.covars<-c("Covariate 1","Covariate 2","Covariate 3","Covariate 4",  "Covariate 5")
-n.covars<- 10
+n.covars<- 11
 #restitching data to posteriors for plots for pop effects
 df<-data.frame(NA) #empty dataframe
 df <- thetas%>% #filling it with posteriors
